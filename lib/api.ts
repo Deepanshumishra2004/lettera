@@ -1,5 +1,6 @@
 // Shared by the API routes: request limits, input checks and plain error replies.
 import { SarvamError } from "./sarvam.ts";
+import { DbError } from "./db.ts";
 import type { Lang } from "./checks.ts";
 
 export class BadRequest extends Error {}
@@ -34,6 +35,7 @@ export async function handle(req: Request, work: () => Promise<Response>, counte
     return await work();
   } catch (e) {
     if (e instanceof BadRequest) return Response.json({ error: "bad_request" }, { status: 400 });
+    if (e instanceof DbError) return Response.json({ error: e.message }, { status: 503 });
     if (e instanceof SarvamError) {
       // Log the kind of failure only. Sarvam's message could repeat parts of a private letter.
       console.error("sarvam", e.reason, e.status);

@@ -260,8 +260,8 @@ export function calendarFile(p: { id: string; date: string; title: string; notes
   const day = p.date.replace(/-/g, "");
   const alarm = (t: string) => ["BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${icsText(p.title)}`, `TRIGGER:${t}`, "END:VALARM"];
   return [
-    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Munshi//EN", "BEGIN:VEVENT",
-    `UID:${p.id}@munshi`,
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Lettera//EN", "BEGIN:VEVENT",
+    `UID:${p.id}@lettera`,
     `DTSTAMP:${p.now.toISOString().replace(/[-:]|\.\d+/g, "")}`,
     `DTSTART:${day}T100000`, `DTEND:${day}T103000`,
     `SUMMARY:${icsText(p.title)}`, `DESCRIPTION:${icsText(p.notes)}`,

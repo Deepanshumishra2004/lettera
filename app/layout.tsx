@@ -6,8 +6,8 @@ import "./globals.css";
 const mukta = Mukta({ subsets: ["devanagari", "latin"], weight: ["400", "600", "800"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Munshi",
-  description: "That paper you keep ignoring? Munshi explains it, writes the reply and reminds you.",
+  title: "Lettera",
+  description: "That paper you keep ignoring? Lettera explains it, writes the reply and reminds you.",
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#c9dfee" };
 

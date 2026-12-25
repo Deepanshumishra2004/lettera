@@ -1,16 +1,17 @@
-# Munshi
+# Lettera
 
-**That paper you keep ignoring? Munshi finishes it.**
+**That paper you keep ignoring? Lettera finishes it.**
 
-Take a photo of a confusing letter, bill or notice. Munshi explains it aloud in simple Hindi or English, answers questions, writes the reply and puts the last date in your calendar. Built for the Stop Procrastinating track of the Sarvam Year-End Hackathon.
+Take a photo of a confusing letter, bill or notice. Lettera explains it aloud in simple Hindi or English, answers questions, writes the reply and puts the last date in your calendar. Built for the Stop Procrastinating track of the Sarvam Year-End Hackathon.
 
 ## Run it
 
-You need Node 24 or later and a Sarvam API key.
+You need Node 24 or later, a Sarvam API key and a [Neon](https://neon.com) Postgres database.
 
 1. `npm install`
-2. Copy `.env.example` to `.env` and fill in `SARVAM_API_KEY`.
-3. `npm run dev`, then open http://localhost:3000
+2. Copy `.env.example` to `.env` and fill in `SARVAM_API_KEY` and `DATABASE_URL` (the pooled connection string).
+3. `npm run setup-db`
+4. `npm run dev`, then open http://localhost:3000
 
 Phone browsers allow the microphone only on https or localhost.
 
@@ -28,10 +29,10 @@ Phone browsers allow the microphone only on https or localhost.
 - Points and steps show the line in the paper they came from. The model only gives a line number; code fetches the real words, so a quote cannot be miscopied.
 - Code compares numbers and email addresses in what the model writes with the paper. If one does not match, that text is redone or left out.
 - Code, not the model, works out dates such as "within 30 days". The user checks the date before saving it.
-- Munshi never sends anything. The user approves the reply, then copies or shares it.
-- There is no account or database. Papers are saved in the user's browser. Photos and questions go to Sarvam.
+- Lettera never sends anything. The user approves the reply, then copies or shares it.
+- There is no login. Each browser gets a random secret cookie, and its papers are saved in a Neon Postgres database under a hash of that secret. Clearing cookies loses access. Photos are not saved there. Photos and questions go to Sarvam.
 
-Munshi can make mistakes and does not replace a lawyer or other expert.
+Lettera can make mistakes and does not replace a lawyer or other expert.
 
 ## Tests
 

@@ -2,7 +2,7 @@
 //   npm run test:letters                      both sample letters
 //   npm run test:letters -- insurance a.jpg   your own phone photo of the insurance letter
 import { readFile } from "node:fs/promises";
-import { draft, explain } from "../lib/munshi.ts";
+import { draft, explain } from "../lib/letter.ts";
 import { listen, readingResult, SarvamError, speak, startReading } from "../lib/sarvam.ts";
 
 const expected = JSON.parse(await readFile("test/letters/expected.json", "utf8"));

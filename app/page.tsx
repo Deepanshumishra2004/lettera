@@ -1,10 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { calendarFile, daysUntil, type Lang, type Point } from "../lib/checks.ts";
-import { loadPapers, post, Problem, readPhoto, request, showDate, storePapers, today, type Paper } from "./client.ts";
+import { deletePaper, loadPapers, post, Problem, readPhoto, request, savePaper, showDate, today, type Paper } from "./client.ts";
 import { words, type Words } from "./words.ts";
 
 type Fail = (e: unknown) => void;
+/** randomUUID exists only on https and localhost. */
+const newId = () => crypto.randomUUID?.() ??
+  "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16));
 const message = (w: Words, code: string) => (w as Record<string, any>)[`e_${code}`] ?? w.e_failed;
 
 export default function App() {
@@ -13,17 +16,24 @@ export default function App() {
   const [open, setOpen] = useState("");
   const [stage, setStage] = useState<"" | "sending" | "reading" | "explaining">("");
   const [error, setError] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
   const [letterLang, setLetterLang] = useState("en-IN");
   const job = useRef<AbortController | null>(null);
+  const latest = useRef<Paper[]>([]);
+  const waiting = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
   const w = words[lang];
 
   useEffect(() => {
-    setPapers(loadPapers());
-    if (localStorage.getItem("munshi.lang") === "en") setLang("en");
+    loadPapers().then((p) => { latest.current = p; setPapers(p); }, (e) => { setLoadFailed(true); fail(e); });
+    if (localStorage.getItem("lettera.lang") === "en") setLang("en");
     const go = () => { setOpen(location.hash.slice(1)); setError(""); scrollTo(0, 0); };
     go();
     addEventListener("hashchange", go);
-    return () => removeEventListener("hashchange", go);
+    // Leaving the page: save what is still waiting.
+    const leave = () => { for (const id of [...waiting.current.keys()]) flush(id); };
+    addEventListener("pagehide", leave);
+    return () => { removeEventListener("hashchange", go); removeEventListener("pagehide", leave); };
   }, []);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
@@ -31,13 +41,36 @@ export default function App() {
     if ((e as Error)?.name === "AbortError") return;
     setError(e instanceof Problem ? e.message : "failed");
   };
-  const save = (change: (p: Paper[]) => Paper[]) =>
-    setPapers((old) => {
-      const next = change(old ?? []);
-      if (!storePapers(next)) setError("storage");
-      return next;
-    });
-  const switchLang = (l: Lang) => { setLang(l); try { localStorage.setItem("munshi.lang", l); } catch {} };
+  const show = (p: Paper[]) => { latest.current = p; setPapers(p); };
+  // One request at a time, so an older save can never overwrite a newer one.
+  const inOrder = <T,>(work: () => Promise<T>): Promise<T> => {
+    const run = queue.current.then(work);
+    queue.current = run.catch(() => {});
+    return run;
+  };
+  function flush(id: string) {
+    clearTimeout(waiting.current.get(id));
+    waiting.current.delete(id);
+    inOrder(async () => {
+      const p = latest.current.find((x) => x.id === id);
+      if (p) await savePaper(p);
+    }).catch(fail);
+  }
+  function change(id: string, c: Change) {
+    show(latest.current.map((p) => (p.id === id ? { ...p, ...(typeof c === "function" ? c(p) : c) } : p)));
+    clearTimeout(waiting.current.get(id));
+    waiting.current.set(id, setTimeout(() => flush(id), 600));
+  }
+  async function remove(id: string) {
+    clearTimeout(waiting.current.get(id));
+    waiting.current.delete(id);
+    try {
+      await inOrder(() => deletePaper(id));
+      show(latest.current.filter((p) => p.id !== id));
+      location.hash = "";
+    } catch (e) { fail(e); }
+  }
+  const switchLang = (l: Lang) => { setLang(l); try { localStorage.setItem("lettera.lang", l); } catch {} };
 
   async function add(getPhoto: () => Promise<Blob>, language: string) {
     if (job.current) return;
@@ -49,10 +82,11 @@ export default function App() {
       setStage("explaining");
       const about = await (await post("/api/explain", { letter, lang }, ctl.signal)).json();
       const paper: Paper = {
-        id: crypto.randomUUID?.() ?? String(Date.now()), created: Date.now(), lang, letter, about,
+        id: newId(), created: Date.now(), lang, letter, about,
         deadline: about.deadline?.date ?? "", saved: false, done: false, draft: null, approved: false, chat: [],
       };
-      save((p) => [paper, ...p]);
+      show([paper, ...latest.current]);
+      flush(paper.id);
       location.hash = paper.id;
     } catch (e) { fail(e); } finally { job.current = null; setStage(""); }
   }
@@ -61,7 +95,7 @@ export default function App() {
   return (
     <main>
       <header>
-        <a className="name" href="#">{lang === "hi" ? "मुंशी" : "Munshi"}</a>
+        <a className="name" href="#">{lang === "hi" ? "लेटेरा" : "Lettera"}</a>
         <div className="pick" role="group" aria-label="Language">
           <button aria-pressed={lang === "hi"} onClick={() => switchLang("hi")}>हिंदी</button>
           <button aria-pressed={lang === "en"} onClick={() => switchLang("en")}>English</button>
@@ -76,9 +110,8 @@ export default function App() {
         </section>
       ) : paper ? (
         <PaperView key={paper.id} paper={paper} w={w} fail={fail} clear={() => setError("")}
-          change={(c) => save((all) => all.map((p) => (p.id === paper.id ? { ...p, ...(typeof c === "function" ? c(p) : c) } : p)))}
-          remove={() => { save((all) => all.filter((p) => p.id !== paper.id)); location.hash = ""; }} />
-      ) : papers && (
+          change={(c) => change(paper.id, c)} remove={() => remove(paper.id)} />
+      ) : loadFailed ? <button onClick={() => location.reload()}>{w.again}</button> : papers && (
         <Home papers={papers} w={w} lang={lang} letterLang={letterLang} setLetterLang={setLetterLang}
           add={(f) => add(async () => f, letterLang)}
           sample={(n) => add(async () => (await request(`/samples/${n}.jpg`)).blob(), "en-IN")} />
@@ -161,10 +194,10 @@ function PaperView({ paper, w, change, remove, fail, clear }: {
     } catch (e) { fail(e); } finally { setBusy(""); }
   }
   function toCalendar() {
-    const file = calendarFile({ id: paper.id, date: paper.deadline, title: `Munshi: ${about.title}`, notes: about.actions.filter((a) => a.found).map((a) => a.text).join("\n") || about.summary, now: new Date() });
+    const file = calendarFile({ id: paper.id, date: paper.deadline, title: `Lettera: ${about.title}`, notes: about.actions.filter((a) => a.found).map((a) => a.text).join("\n") || about.summary, now: new Date() });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([file], { type: "text/calendar" }));
-    a.download = "munshi-reminder.ics";
+    a.download = "lettera-reminder.ics";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
     change({ saved: true });

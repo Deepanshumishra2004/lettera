@@ -1,4 +1,4 @@
-// Browser-side helpers: saved papers, server calls, photo shrinking, voice.
+// Browser-side helpers: papers, server calls, photo shrinking, voice.
 import type { Explanation, Lang } from "../lib/checks.ts";
 
 export type Paper = {
@@ -7,17 +7,6 @@ export type Paper = {
   draft: { subject: string; body: string; says: string } | null; approved: boolean;
   chat: { q: string; answer: string; quote: string; found: boolean }[];
 };
-
-const KEY = "munshi.papers.v1";
-export function loadPapers(): Paper[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    return Array.isArray(v) ? v : [];
-  } catch { return []; }
-}
-export function storePapers(p: Paper[]): boolean {
-  try { localStorage.setItem(KEY, JSON.stringify(p)); return true; } catch { return false; }
-}
 
 export class Problem extends Error {}
 
@@ -32,6 +21,28 @@ export async function request(url: string, init?: RequestInit): Promise<Response
 }
 export const post = (url: string, data: object, signal?: AbortSignal) =>
   request(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data), signal });
+
+const OLD_KEY = "munshi.papers.v1";
+
+/** Loads this browser's papers, first moving over any that an older version kept in the browser. */
+export async function loadPapers(): Promise<Paper[]> {
+  let old: Paper[] = [];
+  try { old = JSON.parse(localStorage.getItem(OLD_KEY) ?? "[]"); } catch {}
+  const { papers } = await (await request("/api/papers")).json();
+  if (Array.isArray(old) && old.length) {
+    const missing = old.filter((o) => !papers.some((p: Paper) => p.id === o.id));
+    for (const p of missing) await savePaper(p);
+    localStorage.removeItem(OLD_KEY);
+    return [...papers, ...missing];
+  }
+  return papers;
+}
+export function savePaper(p: Paper) {
+  const body = new Blob([JSON.stringify(p)], { type: "application/json" });
+  // keepalive lets a small save finish after the page closes. Browsers refuse it above 64 KB.
+  return request(`/api/papers/${p.id}`, { method: "PUT", body, keepalive: body.size < 60_000 });
+}
+export const deletePaper = (id: string) => request(`/api/papers/${id}`, { method: "DELETE" });
 
 /** Phone photos can be 10 MB. Small enough to send, big enough to read. */
 export async function shrink(file: Blob): Promise<Blob> {

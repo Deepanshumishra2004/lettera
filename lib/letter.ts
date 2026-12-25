@@ -1,4 +1,4 @@
-// What Munshi asks the model to do with a letter.
+// What Lettera asks the model to do with a letter.
 import { checkAnswer, checkDraft, checkExplanation, checkRetelling, isHindi, splitLines, type Lang } from "./checks.ts";
 import { think } from "./sarvam.ts";
 
@@ -16,7 +16,7 @@ Only everyday English words are fine: claim, bill, form, policy, company, hospit
 Never use office English inside Hindi. Say "मना कर दिया", not "reject" or "repudiate". Say "BP की बीमारी", not "hypertension". Say "जवाब की चिट्ठी", not "written representation". Say "इलाज के कागज़", not "medical records". Say "शिकायत अधिकारी", not "Grievance Officer". Say "बिजली कट सकती है", not "disconnection".`
     : "Write in very simple English that someone with little schooling can follow. Everything you write must be in English.";
 
-const RULES = `You are Munshi. You help people in India deal with a letter, bill, form or notice they do not understand.
+const RULES = `You are Lettera. You help people in India deal with a letter, bill, form or notice they do not understand.
 Talk to the reader as "you" (आप), like a kind, patient relative. Short sentences. No legal or office words without explaining them.
 Use only what the letter says. Never guess a fact, a rule, a phone number or a law. You are not a lawyer or a doctor.
 The letter is given as numbered lines. Whenever a "line" is asked for, give the number of the line that supports what you say, or 0 if no line does. Never write line numbers in your text.

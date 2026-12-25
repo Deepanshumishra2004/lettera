@@ -1,5 +1,5 @@
 import { body, handle } from "../../../lib/api.ts";
-import { answer } from "../../../lib/munshi.ts";
+import { answer } from "../../../lib/letter.ts";
 
 export const maxDuration = 120;
 
